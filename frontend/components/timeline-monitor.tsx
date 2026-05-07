@@ -45,19 +45,32 @@ export function TimelineMonitor({ sessionId }: TimelineMonitorProps) {
     return date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
   }
 
-  const getTimePosition = (timestamp: string): number => {
+  const getTimePosition = (index: number): number => {
     if (snapshots.length === 0) return 0
     if (snapshots.length === 1) return 50
 
-    const times = snapshots.map((s) => new Date(s.created_at).getTime())
-    const minTime = Math.min(...times)
-    const maxTime = Math.max(...times)
-    const range = maxTime - minTime
-
-    if (range === 0) return 50
-
-    const currentTime = new Date(timestamp).getTime()
-    return ((currentTime - minTime) / range) * 100
+    // Cap max time gap at 2 minutes (120000 ms)
+    const MAX_GAP_MS = 120000
+    
+    // Calculate cumulative distance with capped gaps
+    let totalDistance = 0
+    const distances: number[] = [0] // First item starts at 0
+    
+    for (let i = 1; i < snapshots.length; i++) {
+      const prevTime = new Date(snapshots[i - 1].created_at).getTime()
+      const currentTime = new Date(snapshots[i].created_at).getTime()
+      const actualGap = currentTime - prevTime
+      const cappedGap = Math.min(actualGap, MAX_GAP_MS)
+      totalDistance += cappedGap
+      distances.push(totalDistance)
+    }
+    
+    if (totalDistance === 0) return 50
+    
+    // Convert to percentage (0-100, with some padding on edges)
+    const padding = 5 // 5% padding on each side
+    const availableRange = 100 - (padding * 2)
+    return padding + (distances[index] / totalDistance) * availableRange
   }
 
   if (loading && snapshots.length === 0) {
@@ -97,30 +110,36 @@ export function TimelineMonitor({ sessionId }: TimelineMonitorProps) {
           <div className="absolute left-4 right-4 top-8 h-1 bg-gradient-to-r from-primary via-accent to-primary/20" />
 
           {/* Timeline events */}
-          <div className="relative h-16">
+          <div className="relative h-20">
             {snapshots.map((snapshot, index) => {
               const isSelected = selectedIndex === index
-              const position = getTimePosition(snapshot.created_at)
+              const position = getTimePosition(index)
+              const isEven = index % 2 === 0
               return (
                 <button
                   key={index}
                   onClick={() => setSelectedIndex(index)}
-                  className="group absolute flex flex-col items-center gap-2 -translate-x-1/2"
-                  style={{ left: `${position}%` }}
+                  className="group absolute -translate-x-1/2"
+                  style={{ left: `${position}%`, top: isEven ? '0px' : '8px' }}
                   title={snapshot.caption}
                 >
-                  {/* Timeline dot */}
-                  <div
-                    className={`w-4 h-4 rounded-full transition-all duration-200 ${
-                      isSelected
-                        ? "bg-primary scale-150 shadow-lg shadow-primary/50"
-                        : "bg-primary/40 group-hover:bg-primary/60"
-                    }`}
-                  />
-                  {/* Time label */}
-                  <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors duration-200 whitespace-nowrap">
-                    {formatTime(snapshot.created_at)}
-                  </span>
+                  <div className="flex flex-col items-center gap-2">
+                    {/* Timeline dot */}
+                    <div
+                      className={`w-4 h-4 rounded-full transition-all duration-200 ${
+                        isSelected
+                          ? "bg-primary scale-150 shadow-lg shadow-primary/50"
+                          : "bg-primary/40 group-hover:bg-primary/60"
+                      }`}
+                    />
+                    {/* Time label - staggered vertically */}
+                    <span 
+                      className="text-xs text-muted-foreground group-hover:text-foreground transition-colors duration-200 whitespace-nowrap"
+                      style={{ marginTop: isEven ? '0px' : '4px' }}
+                    >
+                      {formatTime(snapshot.created_at)}
+                    </span>
+                  </div>
                 </button>
               )
             })}

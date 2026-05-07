@@ -16,8 +16,8 @@ export function StatsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const sessionId = currentChatId || '0' // Use default session '0' if no currentChatId
-    console.log('[StatsPage] currentChatId:', currentChatId, 'using sessionId:', sessionId)
+    const sessionId = '0' // Always use session '0' for timeline tracking
+    console.log('[StatsPage] Using sessionId:', sessionId)
 
     const fetchTimeSummary = async () => {
       console.log('[StatsPage] Fetching time summary for session:', sessionId)
@@ -36,7 +36,7 @@ export function StatsPage() {
     }
 
     fetchTimeSummary()
-  }, [currentChatId])
+  }, [])
 
   return (
     <div className="min-h-screen bg-background p-6">
@@ -67,7 +67,7 @@ export function StatsPage() {
             </h2>
             <p className="text-sm text-muted-foreground mt-1">View screenshots and activity snapshots from your session</p>
           </div>
-          <TimelineMonitor sessionId={currentChatId || '0'} />
+          <TimelineMonitor sessionId='0' />
         </Card>
 
         {/* Time Summary Section */}
